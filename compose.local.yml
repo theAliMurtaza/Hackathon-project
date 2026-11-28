@@ -1,0 +1,22 @@
+name: deploydock-local
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 3001
+      APP_URL: http://localhost:3001
+      DATABASE_PATH: /app/data/deploydock.sqlite
+    ports:
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - deploydock-local-data:/app/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+volumes:
+  deploydock-local-data:

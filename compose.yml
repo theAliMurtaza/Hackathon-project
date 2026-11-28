@@ -1,0 +1,35 @@
+name: deploydock
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3001
+      DATABASE_PATH: /app/data/deploydock.sqlite
+    volumes:
+      - deploydock-data:/app/data
+    expose: ["3001"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+    mem_limit: 1g
+    cpus: 2.0
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DEPLOYDOCK_DOMAIN: ${DEPLOYDOCK_DOMAIN:?Set DEPLOYDOCK_DOMAIN in .env}
+    ports: ["80:80", "443:443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+volumes:
+  deploydock-data:
+  caddy-data:
+  caddy-config:
