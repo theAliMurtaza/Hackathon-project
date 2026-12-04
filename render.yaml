@@ -1,0 +1,32 @@
+# Backend only. Neon hosts PostgreSQL; Vercel hosts the frontend.
+services:
+  - type: web
+    name: deploydock-api
+    runtime: docker
+    plan: free
+    numInstances: 1
+    dockerfilePath: ./Dockerfile.api
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: SERVE_FRONTEND
+        value: "false"
+      - key: MAX_CONCURRENT_SCANS
+        value: "1"
+      - key: ENABLE_DEMO
+        value: "false"
+      - key: APP_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b

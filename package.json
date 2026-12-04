@@ -13,7 +13,8 @@
     "check": "tsc --noEmit",
     "build": "npm run check && vite build",
     "start": "tsx --env-file-if-exists=.env server/index.ts",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts tests/*.test.mjs",
+    "build:vercel": "npm run build && node scripts/build-vercel.mjs"
   },
   "dependencies": {
     "@fastify/cookie": "^11.0.2",
@@ -25,6 +26,7 @@
     "highlight.js": "^11.11.1",
     "lucide-react": "^0.468.0",
     "pdfkit": "^0.17.2",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.9.6",
@@ -36,6 +38,7 @@
   "devDependencies": {
     "@types/node": "^24.10.1",
     "@types/pdfkit": "^0.17.3",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",

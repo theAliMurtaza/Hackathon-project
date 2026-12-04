@@ -8,3 +8,4 @@ data
 .npm-cache
 *.log
 tests
+.vercel

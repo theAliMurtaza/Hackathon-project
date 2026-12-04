@@ -4,6 +4,7 @@ import { assistDockerfile } from '../server/ai-config.ts';
 import { analyze } from '../server/scanner.ts';
 
 process.env.DATABASE_PATH = ':memory:';
+process.env.DATABASE_URL = '';
 process.env.NODE_ENV = 'test';
 process.env.LOG_LEVEL = 'silent';
 const { buildApp } = await import('../server/index.ts');
@@ -16,7 +17,7 @@ test('Groq availability and Dockerfile requests use the Groq credential and pres
     if (originalModel === undefined) delete process.env.GROQ_MODEL; else process.env.GROQ_MODEL = originalModel;
   });
   const app = await buildApp();
-  t.after(() => app.close());
+  t.after(async () => { await app.close(); await (await import('../server/store.ts')).close(); });
   delete process.env.GROQ_API_KEY;
   assert.equal((await app.inject({ url: '/api/auth/config' })).json().ai, false);
   process.env.GROQ_API_KEY = 'groq-test-credential';

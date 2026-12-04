@@ -2,6 +2,10 @@
 
 DeployDock connects repository inspection, security reporting, and deployment preparation in one application. The interface follows the supplied navy, cyan, and violet designs, with responsive layouts and an optional light theme.
 
+## Deploy on Vercel, Render, and Neon
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the free-tier setup, exact environment variables, OAuth callback, and verification steps. Vercel serves the frontend and forwards `/api/*` to Render; Neon PostgreSQL preserves reports across Render restarts.
+
 ## Run locally
 
 Requires Node.js 24.13 or later in the Node 24 line and npm. Dependencies are already installed in the delivered local folder.
@@ -24,13 +28,13 @@ The frontend runs on port 5173 and proxies API requests to port 3001. Stop the d
 | --- | --- | --- |
 | Interface | React 19, TypeScript, Vite | Typed components, fast iteration, and a focused application UI without an unnecessary SSR layer |
 | API | Fastify 5 and Node.js 24 | Streaming progress, concurrent network I/O, schema validation, and one language across the stack |
-| Storage | SQLite with WAL | Durable local reports with no separate database service; suitable for this single-instance version |
+| Storage | Neon PostgreSQL; SQLite locally | Persistent hosted reports, with offline local development |
 | Analysis | TypeScript parser, TOML parser, exact-version manifests, OSV | Inspect source structure and dependencies without executing repository code |
 | Visualization | Recharts and Lucide | Responsive score charts and consistent interface icons |
 | Exports | fflate and PDFKit | Server-generated ZIP packages and PDF reports |
-| Delivery | Docker Compose and Caddy | A repeatable single-host deployment with an HTTPS gateway |
+| Delivery | Vercel frontend + Render Docker API | Separate static delivery and backend execution, using free provider domains |
 
-PostgreSQL plus a durable worker queue is the recommended next step if the platform itself needs multiple API instances. PostgreSQL and Redis are already available as optional services in generated application packages.
+A durable worker queue and shared sessions are required before using multiple API instances. PostgreSQL and Redis are already available as optional services in generated application packages.
 
 ## Connect GitHub
 
@@ -69,7 +73,7 @@ The analyzer selects the shallowest supported application manifest. It does not 
 
 Files are fetched at a fixed Git commit, with eight concurrent fetches. Limits are 300 candidate files, 2 MB per file, 20 MB of source, 500 resolved dependency versions, and three minutes per scan. Binary/build/vendor directories are skipped. GitHub repository listing currently caps at 2,000 repositories. Partial fetches, unresolved versions, disabled checks, OSV failures, and truncated results appear as coverage warnings. Scans can exceed the brief's 30-second target depending on repository size and external API latency; that target has not been established by a benchmark.
 
-The job runner admits ten simultaneous jobs, three active/queued jobs per account, and a bounded waiting queue. It is an in-process queue, not a durable distributed worker system. Restarting marks interrupted scans as failed so users can retry.
+The job runner defaults to one simultaneous job (`MAX_CONCURRENT_SCANS`, configurable from 1 to 10), three active/queued jobs per account, and a bounded waiting queue. It is an in-process queue, not a durable distributed worker system. Restarting marks interrupted scans as failed so users can retry.
 
 Secret detection is heuristic: review potential false positives. A matched credential is never copied into a finding. Source content is released after analysis; only redacted reports and metadata are persisted. Static checks do not prove exploitability or certify an application as secure. There is no automatic PR creation, CI gate enforcement, container-image scanning, Kubernetes provisioning, or automatic deployment.
 
@@ -91,6 +95,7 @@ The package README explains placement. The exported `Dockerfile` is installed as
 ```dotenv
 APP_URL=https://deploydock.your-domain.example
 DEPLOYDOCK_DOMAIN=deploydock.your-domain.example
+DATABASE_URL=your-neon-postgresql-connection-string
 GITHUB_CLIENT_ID=your-oauth-client-id
 GITHUB_CLIENT_SECRET=your-oauth-client-secret
 ENABLE_DEMO=false
@@ -100,7 +105,7 @@ ENABLE_DEMO=false
 4. Run `docker compose up --build -d`.
 5. Check `docker compose ps` and `docker compose logs app gateway`.
 
-Caddy handles HTTPS. The app refuses `NODE_ENV=production` with an HTTP `APP_URL`. The Compose definition sets production mode, limits resources, drops application capabilities, and retains SQLite in a named volume. Back up the volume consistently with SQLite's backup facilities before upgrades. Do not run multiple replicas against this deployment's local state. Add monitoring, restore drills, durable jobs, and operational review before a public service launch.
+Caddy handles HTTPS. The app refuses `NODE_ENV=production` with an HTTP `APP_URL`. The Compose definition sets production mode, limits resources, and drops application capabilities. Production requires PostgreSQL through DATABASE_URL. Local development Compose can still use its SQLite volume. Do not run multiple replicas against this deployment's local state. Add monitoring, restore drills, durable jobs, and operational review before a public service launch.
 
 ## Verification
 
@@ -113,7 +118,7 @@ docker compose config --quiet
 
 Tests cover exact dependency resolution, Python parsing, monorepo context selection, credential redaction, final-stage Docker checks, CVSS severity mapping, weighted scores, generated package options, authentication, CSRF, account isolation, exports, persisted edits, and scan cancellation. Demo browser checks exercise sign-in, a complete scan, the security report, generation, and package preparation.
 
-Live GitHub OAuth and paid AI requests require your credentials and have not been validated against your account. Docker Compose syntax was checked; container execution requires a running Docker engine. The installed dependency advisory response flagged a static-file-serving dependency chain; that chain was removed and replaced by an in-memory allowlist of build assets. A separate fresh registry audit was not authorized by the environment's automatic approval review.
+The cloud-deployment update passed 18 tests, including API flows against a temporary PostgreSQL 17 database, SQLite compatibility, ownership checks, restart recovery, Groq request mocking, and Vercel routing. The frontend and Vercel deployment artifact built successfully. The backend Docker build reached dependency installation but was blocked by Docker Desktop's read-only build storage (`metadata_v2.db`), so the container build is not yet verified. Live Neon, Render, Vercel, GitHub OAuth, and Groq requests still require account setup. The installed dependency advisory response previously flagged a static-file-serving dependency chain; that chain was removed and replaced by an in-memory allowlist of build assets. A separate fresh registry audit was not authorized by the environment's automatic approval review.
 
 ## Layout
 
@@ -124,9 +129,13 @@ server/scanner.ts    Framework/dependency parsing and security rules
 server/github.ts     Bounded GitHub fetcher and provider requests
 server/templates.ts Deterministic deployment templates
 server/ai-config.ts Optional Dockerfile drafting
-server/store.ts      SQLite persistence and restart recovery
+server/store.ts      PostgreSQL/SQLite persistence and restart recovery
 shared/types.ts      Shared contracts and scoring weights
-tests/               Scanner and API regression coverage
+scripts/             Vercel build artifact and routing generation
+DEPLOYMENT.md        Render + Neon + Vercel setup
+render.yaml          Free Render backend blueprint
+vercel.json          Vercel build configuration
+tests/               Scanner, API, storage, and routing coverage
 data/                Local database (ignored by Git)
 ```
 
